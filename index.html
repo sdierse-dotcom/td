@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower Defense</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="board">
+    <canvas id="game" width="800" height="560"></canvas>
+    <div id="overlay" class="hidden">
+      <h2 id="overlay-title">Game Over</h2>
+      <p id="overlay-text"></p>
+      <button id="restart">Neu starten</button>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="stats">
+      <div>💰 <span id="gold">0</span></div>
+      <div>❤️ <span id="lives">0</span></div>
+      <div>🌊 <span id="wave">0</span></div>
+    </div>
+    <h3>Türme</h3>
+    <div id="shop"></div>
+    <div id="info"></div>
+    <div class="controls">
+      <button id="start">Welle starten (Leertaste)</button>
+      <button id="speed">Tempo: 1x</button>
+      <button id="pause">Pause</button>
+    </div>
+    <p class="help">1/2/3: Turm wählen · Klick auf Turm: Upgrade/Verkauf · Esc: Abbrechen</p>
+  </aside>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
