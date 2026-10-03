@@ -2,7 +2,7 @@
 body { margin: 0; background: #1b1f24; color: #e8e8e8; font-family: system-ui, sans-serif; }
 #app { display: flex; gap: 16px; padding: 16px; justify-content: center; flex-wrap: wrap; }
 #board { position: relative; max-width: 800px; width: 100%; }
-canvas { width: 100%; height: auto; display: block; border-radius: 8px; cursor: crosshair; touch-action: none; }
+#board canvas { width: 100% !important; height: auto !important; display: block; border-radius: 8px; cursor: crosshair; touch-action: none; }
 #panel { width: 240px; display: flex; flex-direction: column; gap: 10px; }
 .stats { display: flex; justify-content: space-between; font-size: 18px; background: #262b33; padding: 10px; border-radius: 8px; }
 h3 { margin: 4px 0 0; }

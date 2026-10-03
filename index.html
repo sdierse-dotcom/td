@@ -9,7 +9,6 @@
 <body>
 <div id="app">
   <div id="board">
-    <canvas id="game" width="800" height="560"></canvas>
     <div id="overlay" class="hidden">
       <h2 id="overlay-title">Game Over</h2>
       <p id="overlay-text"></p>
@@ -30,9 +29,9 @@
       <button id="speed">Tempo: 1x</button>
       <button id="pause">Pause</button>
     </div>
-    <p class="help">1/2/3: Turm wählen · Klick auf Turm: Upgrade/Verkauf · Esc: Abbrechen</p>
+    <p class="help">1/2/3: Turm wählen · Klick auf Turm: Upgrade/Verkauf · U: Upgrade · P: Pause · Shift+Klick: mehrere setzen · Esc: Abbrechen</p>
   </aside>
 </div>
-<script src="game.js"></script>
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>
