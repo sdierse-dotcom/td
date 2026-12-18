@@ -1,7 +1,7 @@
 // Echtzeit-Schlachten: Simulation, Auto-Berechnung und spielbare Ansicht
 import { UNITS, ABILITIES, NATIONS, TERRAIN, ERAS } from './data.js';
 import { S, tile, natMods, natName, garrisonUnits, cityDefMult, supplyMult, hasTech, unitName } from './state.js';
-import { drawSymbol } from './symbols.js';
+import { makeGround, drawUnit, drawFx, shotFx, impactFx, deathFx } from './art.js';
 
 const FW = 1200, FH = 700, WALL_X = FW - 330;
 
@@ -11,7 +11,8 @@ function mkEnt(B, side, u, src, i, x, y) {
   return { id: B.nextId++, side, cls: u.cls, era: u.era, x, y, hp: max * u.hp, max,
     atk: U.atk * ef * (m.atk[u.cls] || 1), range: U.range, minR: U.minRange || 0, splash: U.splash || 0,
     speed: U.speed, cdMax: U.cd, cd: Math.random() * U.cd, air: !!U.air, auto: !!U.auto,
-    src, i, order: null, tgt: null, think: 0, buff: 0, sel: false, name: unitName(u) };
+    src, i, order: null, tgt: null, think: 0, buff: 0, sel: false, name: unitName(u),
+    ang: side ? Math.PI : 0, aim: side ? Math.PI : 0, moving: false };
 }
 
 function genState(g, nid) {
@@ -41,7 +42,8 @@ export function buildBattle(ctx) {
   const B = { t: 0, ents: [], all: [], fx: [], patches: [], terrain: t.t, city: city ? city.name : null,
     walls: city ? (city.b.includes('burg') ? 2 : city.b.includes('palisade') ? 1 : 0) : 0,
     side: [{ nid: attN, gen: genState(a.general, attN) }, { nid: defN, gen: genState(d && d.general, defN) }],
-    engaged: false, done: false, winner: null, nextId: 1, aggr: [false, false], headless: false };
+    engaged: false, done: false, winner: null, nextId: 1, aggr: [false, false], headless: false,
+    seed: Math.floor(Math.random() * 1e9), cityEra: city ? S.nations[city.owner].era : 0 };
   let dm = TERRAIN[t.t].def;
   if (t.owner === defN) dm *= natMods(defN).homeDef;
   B.dm = [1, dm];
@@ -100,9 +102,7 @@ function fire(B, e, t) {
   damage(B, e, t, dmg);
   if (e.splash) for (const o of B.ents) if (o !== t && o.side === t.side && !o.air && d2(o, t) < e.splash ** 2) damage(B, e, o, dmg * 0.5);
   if (B.headless) return;
-  if (e.range > 60) B.fx.push({ k: 'shot', x1: e.x, y1: e.y, x2: t.x, y2: t.y, t: 0, dur: e.splash ? 0.5 : 0.18, art: !!e.splash, c: NATIONS[B.side[e.side].nid].color });
-  else B.fx.push({ k: 'hit', x: (e.x + t.x) / 2, y: (e.y + t.y) / 2, t: 0, dur: 0.18 });
-  if (e.splash) B.fx.push({ k: 'boom', x: t.x, y: t.y, t: -0.5, dur: 0.45, r: e.splash });
+  shotFx(B, e, t);
 }
 
 export function useAbility(B, side, x, y) {
@@ -112,7 +112,7 @@ export function useAbility(B, side, x, y) {
   else if (g.ab === 'salve') {
     const R = 100, dmg = 35 * (1 + 0.5 * g.era) * (1 + 0.2 * (g.lvl - 1));
     for (const e of B.ents) if (e.side !== side && (e.x - x) ** 2 + (e.y - y) ** 2 < R * R) e.hp -= dmg * (e.side === 1 ? B.dm[1] * B.wallM : 1);
-    if (!B.headless) for (let i = 0; i < 6; i++) B.fx.push({ k: 'boom', x: x + (Math.random() - 0.5) * 120, y: y + (Math.random() - 0.5) * 120, t: -i * 0.08, dur: 0.5, r: 55 });
+    if (!B.headless) for (let i = 0; i < 7; i++) impactFx(B, x + (Math.random() - 0.5) * 130, y + (Math.random() - 0.5) * 130, 'ground', 40 + Math.random() * 20);
   } else if (g.ab === 'sammeln') {
     for (const e of B.ents) if (e.side === side) e.hp = Math.min(e.max, e.hp + e.max * (0.2 + 0.05 * g.lvl));
     if (!B.headless) for (const e of B.ents) if (e.side === side) B.fx.push({ k: 'heal', x: e.x, y: e.y, t: 0, dur: 0.8 });
@@ -178,6 +178,14 @@ export function stepBattle(B, dt, hs) {
       else if (e.minR && dd < e.minR) { tx = e.x - (t.x - e.x); ty = e.y - (t.y - e.y); }
       else if (e.cd <= 0) { fire(B, e, t); e.cd = e.cdMax; }
     }
+    e.moving = tx !== null;
+    if (!B.headless) {
+      const turn = (a, b, k) => { let d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * Math.min(1, k); };
+      const toT = t && t.hp > 0 ? Math.atan2(t.y - e.y, t.x - e.x) : null;
+      const body = tx !== null ? Math.atan2(ty - e.y, tx - e.x) : toT ?? e.ang;
+      e.ang = turn(e.ang, body, dt * (e.air ? 3 : 6));
+      e.aim = turn(e.aim, toT ?? e.ang, dt * 8);
+    }
     if (tx !== null) {
       const dx = tx - e.x, dy = ty - e.y, dl = Math.hypot(dx, dy) || 1;
       let sp = e.speed * (e.buff > 0 ? 1.5 : 1);
@@ -202,7 +210,7 @@ export function stepBattle(B, dt, hs) {
   for (const e of es) { e.x = Math.max(20, Math.min(FW - 20, e.x)); e.y = Math.max(20, Math.min(FH - 20, e.y)); }
   const dead = B.ents.filter(e => e.hp <= 0);
   if (dead.length) {
-    if (!B.headless) for (const e of dead) B.fx.push({ k: 'die', x: e.x, y: e.y, t: 0, dur: 0.6, c: NATIONS[B.side[e.side].nid].color });
+    if (!B.headless) for (const e of dead) deathFx(B, e);
     B.ents = B.ents.filter(e => e.hp > 0);
   }
   if (!B.headless) { for (const f of B.fx) f.t += dt; B.fx = B.fx.filter(f => f.t < f.dur); }
@@ -243,6 +251,8 @@ export function playBattle(ctx, hs) {
   return new Promise(resolve => {
     const B = buildBattle(ctx);
     const me = B.side[hs], foe = B.side[1 - hs];
+    const groundC = makeGround(B), decalC = document.createElement('canvas');
+    decalC.width = FW; decalC.height = FH; B.decal = decalC.getContext('2d');
     const root = document.createElement('div');
     root.className = 'battle';
     const myG = me.gen, abName = myG ? ABILITIES[myG.ab].names[myG.era] : null;
@@ -372,82 +382,49 @@ export function playBattle(ctx, hs) {
         if (B.done) finish(false);
         else if (B.t > 400) { B.done = true; B.winner = 1; finish(false); }
       }
-      draw();
+      draw(paused ? 0 : dt * speed);
       raf = requestAnimationFrame(frame);
     }
 
     function hpSum(side) { return B.ents.filter(e => e.side === side).reduce((s, e) => s + e.hp, 0); }
     const hp0 = [hpSum(0) || 1, hpSum(1) || 1];
+    const COLS = B.side.map(s => [NATIONS[s.nid].color, NATIONS[s.nid].dark]);
 
-    function draw() {
+    function draw(dt) {
       const r = cv.parentElement.getBoundingClientRect();
       cx.clearRect(0, 0, r.width, r.height);
       cx.save(); cx.translate(ox, oy); cx.scale(scale, scale);
-      const ground = { ebene: '#9fbf6a', wald: '#7fa45a', huegel: '#b7a872', berg: '#a39c8c', wasser: '#9fbf6a' }[B.terrain];
-      cx.fillStyle = ground; cx.fillRect(0, 0, FW, FH);
-      cx.strokeStyle = 'rgba(0,0,0,.05)'; cx.lineWidth = 1;
-      for (let x = 0; x <= FW; x += 50) { cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, FH); cx.stroke(); }
-      for (let y = 0; y <= FH; y += 50) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(FW, y); cx.stroke(); }
-      for (const p of B.patches) {
-        cx.fillStyle = p.k === 'wald' ? 'rgba(40,85,45,.55)' : 'rgba(110,104,96,.6)';
-        cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill();
-        if (p.k === 'wald') {
-          cx.fillStyle = '#2b5a31';
-          for (let k = 0; k < 6; k++) { const a = k * 1.05 + p.x, rr = p.r * 0.55; cx.beginPath(); cx.arc(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr, 9, 0, 7); cx.fill(); }
-        } else {
-          cx.fillStyle = '#7d776d';
-          for (let k = 0; k < 4; k++) { const a = k * 1.6 + p.y, rr = p.r * 0.45; cx.beginPath(); cx.moveTo(p.x + Math.cos(a) * rr - 12, p.y + Math.sin(a) * rr + 8); cx.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr - 12); cx.lineTo(p.x + Math.cos(a) * rr + 12, p.y + Math.sin(a) * rr + 8); cx.fill(); }
-        }
-      }
-      if (B.walls) {
-        cx.strokeStyle = B.walls === 2 ? '#5d564c' : '#7a5a35'; cx.lineWidth = B.walls === 2 ? 14 : 9;
-        for (let y = 30; y < FH - 30; y += 90) { cx.beginPath(); cx.moveTo(WALL_X, y); cx.lineTo(WALL_X, y + 62); cx.stroke(); }
-      }
-      if (B.city) {
-        cx.fillStyle = 'rgba(60,60,60,.25)';
-        for (let i = 0; i < 9; i++) cx.fillRect(FW - 200 + (i % 3) * 55, 180 + Math.floor(i / 3) * 120, 40, 40 + (i * 13) % 30);
-      }
-      // Einheiten (Boden zuerst)
-      for (const air of [false, true]) for (const e of B.ents) {
-        if (e.air !== air) continue;
-        const col = NATIONS[B.side[e.side].nid].color;
-        if (e.sel) { cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.arc(e.x, e.y, 22, 0, 7); cx.stroke(); }
-        if (e.buff > 0) { cx.strokeStyle = 'rgba(255,220,90,.8)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(e.x, e.y, 25, 0, 7); cx.stroke(); }
-        if (air) { cx.fillStyle = 'rgba(0,0,0,.18)'; cx.beginPath(); cx.ellipse(e.x + 8, e.y + 16, 14, 5, 0, 0, 7); cx.fill(); }
-        drawSymbol(cx, e.cls, e.era, e.x, e.y, 34, 24, col, e.side === hs ? '#fff' : '#fff');
-        const w = 30, f = Math.max(0, e.hp / e.max);
-        cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillRect(e.x - w / 2, e.y - 21, w, 4);
-        cx.fillStyle = f > 0.5 ? '#3ddc84' : f > 0.25 ? '#ffc23d' : '#ff4d3d'; cx.fillRect(e.x - w / 2, e.y - 21, w * f, 4);
-        if (e.order && e.order.type === 'move' && e.side === hs) {
-          cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.setLineDash([5, 5]); cx.lineWidth = 1.5;
+      cx.beginPath(); cx.rect(0, 0, FW, FH); cx.clip();
+      cx.drawImage(groundC, 0, 0); cx.drawImage(decalC, 0, 0);
+      const now = performance.now() / 1000;
+      for (const e of B.ents) {
+        if (e.side === hs && e.order && e.order.type === 'move') {
+          cx.strokeStyle = 'rgba(255,255,255,.4)'; cx.setLineDash([5, 6]); cx.lineWidth = 1.5;
           cx.beginPath(); cx.moveTo(e.x, e.y); cx.lineTo(e.order.x, e.order.y); cx.stroke(); cx.setLineDash([]);
         }
-      }
-      for (const f of B.fx) {
-        if (f.t < 0) continue;
-        const p = f.t / f.dur;
-        if (f.k === 'shot') {
-          if (f.art) {
-            const x = f.x1 + (f.x2 - f.x1) * p, y = f.y1 + (f.y2 - f.y1) * p - Math.sin(p * Math.PI) * 80;
-            cx.fillStyle = '#222'; cx.beginPath(); cx.arc(x, y, 4, 0, 7); cx.fill();
-          } else {
-            cx.strokeStyle = 'rgba(255,245,200,' + (1 - p) + ')'; cx.lineWidth = 2;
-            const x = f.x1 + (f.x2 - f.x1) * p, y = f.y1 + (f.y2 - f.y1) * p;
-            cx.beginPath(); cx.moveTo(x - (f.x2 - f.x1) * 0.12, y - (f.y2 - f.y1) * 0.12); cx.lineTo(x, y); cx.stroke();
-          }
-        } else if (f.k === 'hit') {
-          cx.strokeStyle = 'rgba(255,255,255,' + (1 - p) + ')'; cx.lineWidth = 2;
-          cx.beginPath(); cx.arc(f.x, f.y, 6 + p * 8, 0, 7); cx.stroke();
-        } else if (f.k === 'boom') {
-          cx.fillStyle = `rgba(255,${150 - p * 100},40,${0.7 * (1 - p)})`;
-          cx.beginPath(); cx.arc(f.x, f.y, f.r * (0.4 + p * 0.8), 0, 7); cx.fill();
-        } else if (f.k === 'die') {
-          cx.fillStyle = `rgba(40,30,20,${0.5 * (1 - p)})`; cx.beginPath(); cx.arc(f.x, f.y, 10 + p * 18, 0, 7); cx.fill();
-        } else if (f.k === 'heal') {
-          cx.strokeStyle = `rgba(80,255,150,${1 - p})`; cx.lineWidth = 2; cx.beginPath(); cx.arc(f.x, f.y, 10 + p * 20, 0, 7); cx.stroke();
-        } else if (f.k === 'ping') {
-          cx.strokeStyle = f.c; cx.globalAlpha = 1 - p; cx.lineWidth = 2; cx.beginPath(); cx.arc(f.x, f.y, 6 + p * 16, 0, 7); cx.stroke(); cx.globalAlpha = 1;
+        if (e.side === hs && e.order && e.order.type === 'attack') {
+          const t = B.ents.find(o => o.id === e.order.id);
+          if (t) { cx.strokeStyle = 'rgba(255,80,60,.35)'; cx.setLineDash([3, 5]); cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(e.x, e.y); cx.lineTo(t.x, t.y); cx.stroke(); cx.setLineDash([]); }
         }
+        if (e.sel) {
+          const pulse = 1 + Math.sin(now * 6) * 0.06;
+          cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 2;
+          cx.beginPath(); cx.ellipse(e.x, e.y + (e.air ? 18 : 2), 20 * pulse, 13 * pulse, 0, 0, 7); cx.stroke();
+        }
+        if (e.buff > 0) { cx.fillStyle = 'rgba(255,210,80,.18)'; cx.beginPath(); cx.arc(e.x, e.y, 24, 0, 7); cx.fill(); }
+        if (dt && e.moving && !e.air && (e.cls === 'schnell' || e.cls === 'artillerie' || e.cls === 'flak') && Math.random() < dt * 10 && B.fx.length < 500)
+          B.fx.push({ k: 'dust', x: e.x - Math.cos(e.ang) * 14 + (Math.random() - 0.5) * 8, y: e.y - Math.sin(e.ang) * 14 + (Math.random() - 0.5) * 8, t: 0, dur: 0.9 });
+      }
+      const ground = B.ents.filter(e => !e.air).sort((a, b) => a.y - b.y);
+      for (const e of ground) drawUnit(cx, e, COLS[e.side][0], COLS[e.side][1], now);
+      for (const f of B.fx) drawFx(cx, B, f, dt);
+      for (const e of B.ents) if (e.air) drawUnit(cx, e, COLS[e.side][0], COLS[e.side][1], now);
+      for (const e of B.ents) {
+        const f = Math.max(0, e.hp / e.max);
+        if (f > 0.98 && !e.sel) continue;
+        const w = 24, y = e.y - (e.air ? 26 : 19);
+        cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(e.x - w / 2 - 1, y - 1, w + 2, 5);
+        cx.fillStyle = f > 0.5 ? '#49d68a' : f > 0.25 ? '#ffc23d' : '#ff5a4a'; cx.fillRect(e.x - w / 2, y, w * f, 3);
       }
       if (drag && drag.moved && !aiming) {
         cx.strokeStyle = '#fff'; cx.lineWidth = 1.5; cx.setLineDash([6, 4]);
