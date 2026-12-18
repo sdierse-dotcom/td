@@ -80,7 +80,8 @@ function tilePanel(c, r) {
 function cityPanel(city) {
   const own = city.owner === S.player, n = nat(city.owner);
   const head = `<h2>${esc(city.name)}${city.capital && city.orig === city.owner ? ' <span class="chip">Hauptstadt</span>' : ''}</h2>
-    <p class="meta">${dot(city.owner)}${esc(natName(city.owner))} · ${city.pop} Einwohner · Gebiet ${cityRadius(city)} Felder</p>`;
+    <p class="meta">${dot(city.owner)}${esc(natName(city.owner))} · ${city.pop} Einwohner · Gebiet ${cityRadius(city)} Felder</p>
+    ${(city.held || 0) > S.turn ? `<p class="note">Frisch erobert: Besatzungstruppen verstärken die Garnison noch ${city.held - S.turn} Runden.</p>` : ''}`;
   if (!own) {
     const me = nat(S.player);
     const vis = VIS[city.row * S.W + city.col];

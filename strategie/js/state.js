@@ -226,7 +226,7 @@ export const growthNeed = city => 3 + city.pop * 2;
 
 export function upkeep(id) {
   let u = 0;
-  for (const a of S.armies) if (a.owner === id) for (const x of a.units) if (!UNITS[x.cls].civil) u += 1 + Math.floor(x.era / 2);
+  for (const a of S.armies) if (a.owner === id) for (const x of a.units) if (!UNITS[x.cls].civil) u += 1 + Math.floor(x.era * 0.8);
   return u;
 }
 export const tradeValue = id => 3 + 2 * S.nations[id].era;
@@ -490,13 +490,13 @@ export function foundCity(a) {
 // ---------- Kampf-Hilfen ----------
 export function garrisonUnits(city) {
   const n = S.nations[city.owner];
-  const k = 1 + Math.floor(city.pop / 3) + (city.b.includes('burg') ? 1 : 0);
+  const k = 1 + Math.floor(city.pop / 2) + (city.b.includes('burg') ? 1 : 0) + ((city.held || 0) > S.turn ? 2 : 0);
   const out = [];
   for (let i = 0; i < k; i++) out.push({ cls: i % 2 && n.techs.includes('bogenbau') ? 'fernkampf' : 'infanterie', era: n.era, hp: 1 });
   return out;
 }
 export function cityDefMult(city) {
-  let m = 1;
+  let m = 0.85; // Häuserkampf: Verteidiger in Städten sind immer etwas geschützt
   for (const b of city.b) if (BMAP[b].def) m = Math.min(m, BMAP[b].def);
   return m;
 }
@@ -562,6 +562,7 @@ export function captureCity(city, nid) {
   const civ = armyAt(city.col, city.row);
   if (civ && civ.owner === old) removeArmy(civ);
   city.owner = nid; city.pop = Math.max(1, city.pop - 1); city.growth = 0; city.bb = city.bu = true;
+  city.held = S.turn + 6; // Besatzungstruppen sichern die Stadt einige Runden
   if (city.b.length) city.b.splice(Math.floor(Math.random() * city.b.length), 1);
   recomputeTerritory();
   log(`${city.name} wurde von ${natName(nid)} erobert!`, true);

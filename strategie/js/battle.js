@@ -43,9 +43,9 @@ export function buildBattle(ctx) {
     side: [{ nid: attN, gen: genState(a.general, attN) }, { nid: defN, gen: genState(d && d.general, defN) }],
     engaged: false, done: false, winner: null, nextId: 1, aggr: [false, false], headless: false };
   let dm = TERRAIN[t.t].def;
-  if (city) dm *= cityDefMult(city);
   if (t.owner === defN) dm *= natMods(defN).homeDef;
   B.dm = [1, dm];
+  B.wallM = city ? cityDefMult(city) : 1;
   B.am = [supplyMult(a), d ? supplyMult(d) : 1];
   B.gm = B.side.map(s => (s.gen ? 1 + 0.05 * s.gen.lvl : 1));
   B.jam = [hasTech(defN, 'stoersender'), hasTech(attN, 'stoersender')];
@@ -65,11 +65,11 @@ export function buildBattle(ctx) {
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 const canHit = (a, b) => (b.air ? ['fernkampf', 'flak', 'luft', 'drohne'].includes(a.cls) : true);
 function vsMult(a, b) {
-  if (b.air) return a.cls === 'flak' ? 3 : a.cls === 'fernkampf' ? 0.5 : 1;
+  if (b.air) return a.cls === 'flak' ? 3 : a.cls === 'fernkampf' ? 0.8 : 1;
   if (a.cls === 'flak') return 0.5;
   if (a.cls === 'schnell' && (b.cls === 'fernkampf' || b.cls === 'artillerie')) return 1.5;
   if (a.cls === 'infanterie' && b.cls === 'schnell') return 1.3;
-  if (a.cls === 'fernkampf' && b.cls === 'schnell' && a.era >= 4) return 1.6;
+  if (a.cls === 'fernkampf' && b.cls === 'schnell' && a.era >= 4) return 1.3;
   return 1;
 }
 const patchAt = (B, e) => B.patches.find(p => (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < p.r * p.r);
@@ -87,7 +87,7 @@ function nearestTarget(B, e) {
 
 function damage(B, e, t, base) {
   let dmg = base;
-  if (t.side === 1) dmg *= B.dm[1];
+  if (t.side === 1) dmg *= B.dm[1] * (e.cls === 'artillerie' ? (1 + B.wallM) / 2 : B.wallM);
   const p = !t.air && patchAt(B, t);
   if (p) { if (p.k === 'wald' && e.range > 60) dmg *= 0.7; if (p.k === 'fels') dmg *= 0.8; }
   if (B.walls && t.side === 1 && !t.air && t.x > WALL_X && e.x < WALL_X) dmg *= 0.85;
@@ -111,7 +111,7 @@ export function useAbility(B, side, x, y) {
   if (g.ab === 'sturm') for (const e of B.ents) { if (e.side === side) e.buff = 8; }
   else if (g.ab === 'salve') {
     const R = 100, dmg = 35 * (1 + 0.5 * g.era) * (1 + 0.2 * (g.lvl - 1));
-    for (const e of B.ents) if (e.side !== side && (e.x - x) ** 2 + (e.y - y) ** 2 < R * R) e.hp -= dmg * (e.side === 1 ? B.dm[1] : 1);
+    for (const e of B.ents) if (e.side !== side && (e.x - x) ** 2 + (e.y - y) ** 2 < R * R) e.hp -= dmg * (e.side === 1 ? B.dm[1] * B.wallM : 1);
     if (!B.headless) for (let i = 0; i < 6; i++) B.fx.push({ k: 'boom', x: x + (Math.random() - 0.5) * 120, y: y + (Math.random() - 0.5) * 120, t: -i * 0.08, dur: 0.5, r: 55 });
   } else if (g.ab === 'sammeln') {
     for (const e of B.ents) if (e.side === side) e.hp = Math.min(e.max, e.hp + e.max * (0.2 + 0.05 * g.lvl));

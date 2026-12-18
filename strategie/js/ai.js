@@ -50,7 +50,8 @@ async function diplomacy(id, hooks) {
     if (r !== 'krieg') {
       if ((n.lock[o] || 0) > S.turn) { declareWar(id, o); continue; }
       const ratio = my / Math.max(1, th);
-      const p = S.turn < 20 ? 0 : ratio > 1.5 ? 0.1 : ratio > 1.15 ? 0.04 : S.turn > 50 ? 0.012 : 0;
+      const early = S.nations[o].human ? 40 : 30;
+      const p = S.turn < early ? 0 : ratio > 1.5 ? 0.1 : ratio > 1.15 ? 0.04 : S.turn > 50 ? 0.012 : 0;
       if (Math.random() < p) {
         declareWar(id, o);
         if (S.nations[o].human) hooks.toast(`${natName(id)} erklärt dir den Krieg!`, true);
@@ -174,11 +175,11 @@ async function armies(id, hooks) {
     let best = null, bs = Infinity;
     for (const t of targets) {
       const d = H.dist(t.c, t.r, a.col, a.row);
-      if (t.def > power * 0.9) continue;
+      if (t.def * (t.city ? 1.1 : 1.15) > power) continue;
       const s = d + t.def / Math.max(1, power) * 4 - (t.city ? 2 : 0);
       if (s < bs) { bs = s; best = t; }
     }
-    const minStrike = 3 + Math.floor(nat(id).era / 2);
+    const minStrike = 4 + Math.floor(nat(id).era / 2);
     const threat = home && S.armies.some(b => foes.includes(b.owner) && H.dist(b.col, b.row, a.col, a.row) <= 2 && armyPower(b) > power * 0.7);
     if (best && (a.units.length >= minStrike || H.dist(best.c, best.r, a.col, a.row) <= 1) && !threat) {
       await goTo(a, best.c, best.r, hooks);
