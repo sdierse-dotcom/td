@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeitenfront</title>
+<meta name="claude:search" content="Zeitenfront ist ein Strategiespiel im Browser: Auf einer Hex-Karte führst du USA, Russland oder China rundenweise von der Antike bis heute, baust Städte aus und forschst. Kämpfe werden als Echtzeit-Schlacht gesteuert oder automatisch berechnet. Rundenstrategie und Echtzeitstrategie kombiniert, mit Lagekarten-Look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">Zeitenfront</div>
+    <div class="tstat"><span>Nation</span><b id="tNation"></b></div>
+    <div class="tstat"><span>Zeitalter</span><b id="tEra"></b></div>
+    <div class="tstat"><span>Runde</span><b id="tTurn"></b></div>
+    <div class="tstat g"><span>Geld</span><b id="tGeld"></b></div>
+    <div class="tstat r"><span>Rohstoffe</span><b id="tRoh"></b></div>
+    <div class="tstat f"><span>Forschung</span><b id="tFor"></b></div>
+    <div id="tExtra"></div>
+    <button id="endTurn" class="primary">Runde beenden</button>
+  </header>
+  <main id="mapWrap">
+    <canvas id="map"></canvas>
+    <div id="hoverInfo"></div>
+    <div class="zoom"><button data-z="1.2" aria-label="Hineinzoomen">+</button><button data-z="0.833" aria-label="Herauszoomen">−</button></div>
+  </main>
+  <aside id="panel">
+    <nav class="tabs">
+      <button data-tab="auswahl" class="on">Auswahl</button>
+      <button data-tab="forschung">Forschung</button>
+      <button data-tab="diplomatie">Diplomatie</button>
+      <button data-tab="chronik">Chronik</button>
+    </nav>
+    <div id="panelBody"></div>
+    <footer class="pfoot"><span>Enter: Runde beenden · Leertaste: nächste Armee · Esc: abwählen</span><button id="menuBtn">Menü</button></footer>
+  </aside>
+</div>
+
+<div id="start" class="screen" hidden>
+  <div class="sbox">
+    <h1>Zeitenfront</h1>
+    <p class="sub">Strategie in Runden auf der Karte, Schlachten in Echtzeit – von der Antike bis heute.</p>
+    <button id="continue" class="primary wide" hidden>Weiterspielen</button>
+    <div class="cards"></div>
+    <details class="how">
+      <summary>So wird gespielt</summary>
+      <ul>
+        <li><b>Städte</b> antippen: jede Runde ein Gebäude bauen und eine Einheit ausbilden. Städte wachsen und vergrößern ihr Gebiet.</li>
+        <li><b>Armeen</b> antippen, dann ein Ziel: Sie ziehen hin. Auf feindliche Felder tippen heißt angreifen.</li>
+        <li><b>Schlachten</b> steuerst du selbst in Echtzeit – oder lässt sie automatisch berechnen.</li>
+        <li><b>Forschung</b> bringt neue Gebäude und Einheiten. Sind alle Techniken eines Zeitalters erforscht, beginnt das nächste.</li>
+        <li><b>Gelände</b> zählt im Kampf: Gebirge und Hügel schützen, Wälder tarnen. Öl und Uran schalten Panzer, Flugzeuge und Atomraketen frei.</li>
+        <li><b>Nachschub</b>: Armeen weit weg vom eigenen Gebiet werden schwächer. Eisenbahn und Flugfeld erhöhen die Reichweite.</li>
+        <li>Gewonnen hat, wer alle gegnerischen Städte erobert.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+<div id="end" class="screen" hidden></div>
+<div id="dialog" hidden></div>
+<div id="toasts"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
