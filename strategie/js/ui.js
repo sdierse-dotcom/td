@@ -3,15 +3,23 @@ import { ERAS, TERRAIN, RES, TECHS, UNITS, NATIONS, ABILITIES, NUKE_COST } from 
 import {
   S, NIDS, nat, natName, rel, income, cityYield, growthNeed, availableBuildings, bEra, reqUnit, unitCost, canPay,
   unitName, TMAP, availableTechs, hasRes, generalCost, armyPower, nationPower, supplyMult, supplyDist, supplyRange,
-  canFoundAt, modernizeCost, cityById, armyById, cityAt, armyAt, tile, cityDefense, VIS, armyVisible, peaceLocked,
+  canFoundAt, modernizeCost, isCivil, cityById, armyById, cityAt, armyAt, tile, cityDefense, VIS, armyVisible, peaceLocked,
   boerseIncome, tradeValue, cityRadius, BMAP,
 } from './state.js';
+import { unitIcon, buildingIcon, specialIcon } from './icons.js';
 
 export const $ = s => document.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cost = c => `<span class="cost">${c.g ? `<b class="g">${c.g}</b>` : ''}${c.r ? `<b class="r">${c.r}</b>` : ''}</span>`;
 const bar = (f, cls = '') => `<span class="pbar ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></span>`;
 const dot = id => `<span class="ndot" style="--c:${NATIONS[id].color}"></span>`;
+const uIcon = (cls, era, id) => unitIcon(cls, era, NATIONS[id].color, NATIONS[id].dark);
+const bIcon = (bid, id) => buildingIcon(bid, NATIONS[id].color, NATIONS[id].dark);
+function tileBtn({ act, id, img, name, c, why, info, on }) {
+  return `<button class="tile${why ? ' off' : ''}${on ? ' on' : ''}" data-act="${act}" data-id="${id}"${why ? ` data-why="${esc(why)}"` : ''} data-info="${esc(name + ' – ' + info)}" title="${esc(name + ': ' + info)}">
+    <img src="${img}" alt=""><span class="tn">${esc(name)}</span>${c ? cost(c) : ''}${why ? `<span class="tw">${esc(why)}</span>` : ''}</button>`;
+}
+const portrait = (img, title, meta) => `<div class="portrait"><img src="${img}" alt=""><div><h2>${title}</h2><p class="meta">${meta}</p></div></div>`;
 
 export function renderTop() {
   const p = S.player, n = nat(p), inc = income(p);
@@ -79,8 +87,8 @@ function tilePanel(c, r) {
 
 function cityPanel(city) {
   const own = city.owner === S.player, n = nat(city.owner);
-  const head = `<h2>${esc(city.name)}${city.capital && city.orig === city.owner ? ' <span class="chip">Hauptstadt</span>' : ''}</h2>
-    <p class="meta">${dot(city.owner)}${esc(natName(city.owner))} · ${city.pop} Einwohner · Gebiet ${cityRadius(city)} Felder</p>
+  const head = portrait(bIcon(city.b.includes('burg') ? 'burg' : 'kaserne', city.owner), `${esc(city.name)}${city.capital && city.orig === city.owner ? ' <span class="chip">Hauptstadt</span>' : ''}`,
+    `${dot(city.owner)}${esc(natName(city.owner))} · ${city.pop} Einwohner · Gebiet ${cityRadius(city)} Felder`) + `
     ${(city.held || 0) > S.turn ? `<p class="note">Frisch erobert: Besatzungstruppen verstärken die Garnison noch ${city.held - S.turn} Runden.</p>` : ''}`;
   if (!own) {
     const me = nat(S.player);
@@ -98,25 +106,25 @@ function cityPanel(city) {
     <p class="meta">Wachstum ${city.growth}/${growthNeed(city)} ${bar(city.growth / growthNeed(city))}</p>
     ${city.b.length ? `<div class="chips">${city.b.map(b => `<span class="chip">${esc(availableBName(b))}</span>`).join('')}</div>` : ''}
     <h3>Bauen ${city.bb ? '<small>– diese Runde erledigt</small>' : ''}</h3>
-    <ul class="buy">${av.map(b => {
-      const ok = !city.bb && canPay(S.player, b);
-      return `<li><div><b>${esc(b.name)}</b> <small>${ERAS[bEra(b)]}</small><p>${esc(b.info)}${b.id === 'boerse' ? ` (aktuell ${boerseIncome() >= 0 ? '+' : ''}${boerseIncome()})` : ''}</p></div>
-        <button data-act="build" data-id="${b.id}" ${ok ? '' : 'disabled'}>${cost(b)}</button></li>`;
-    }).join('') || '<li class="empty">Alles gebaut, was dein Zeitalter erlaubt.</li>'}</ul>
+    <div class="grid">${av.map(b => tileBtn({ act: 'build', id: b.id, img: bIcon(b.id, city.owner), name: b.name, c: b,
+      why: city.bb ? 'Runde erledigt' : !canPay(S.player, b) ? 'Zu teuer' : null,
+      info: b.info + (b.id === 'boerse' ? ` (aktuell ${boerseIncome() >= 0 ? '+' : ''}${boerseIncome()})` : '') })).join('') || '<p class="empty">Alles gebaut, was dein Zeitalter erlaubt.</p>'}</div>
     <h3>Ausbilden ${city.bu ? '<small>– diese Runde erledigt</small>' : ''}</h3>
-    <ul class="buy">${classes.map(cls => {
+    <div class="grid">${classes.map(cls => {
       const U = UNITS[cls];
       if (U.minEra > n.era + 1) return '';
-      const why = reqUnit(city, cls), c = unitCost(S.player, cls, n.era);
-      const name = U.names[n.era] || U.names.find(Boolean);
-      const ok = !why && !city.bu && canPay(S.player, c);
-      return `<li class="${why ? 'locked' : ''}"><div><b>${esc(name)}</b><p>${esc(why ? 'Gesperrt: ' + why : U.info)}</p></div>
-        <button data-act="recruit" data-id="${cls}" ${ok ? '' : 'disabled'}>${cost(c)}</button></li>`;
-    }).join('')}</ul>
+      const req = reqUnit(city, cls), c = unitCost(S.player, cls, n.era);
+      const e = U.names[n.era] ? n.era : U.minEra;
+      return tileBtn({ act: 'recruit', id: cls, img: uIcon(cls, e, city.owner), name: U.names[e], c, info: U.info,
+        why: req || (city.bu ? 'Runde erledigt' : !canPay(S.player, c) ? 'Zu teuer' : null) });
+    }).join('')}</div>
+    <p class="tinfo" id="tinfo">Antippen zum Kaufen. Halte die Maus über ein Feld für Details.</p>
     ${city.capital && city.orig === city.owner ? `<h3>Generäle</h3><p class="note">Ein General führt die Armee in der Hauptstadt, bringt +5 % Kampfkraft je Stufe und eine Spezialfähigkeit in der Schlacht. Er sammelt Erfahrung.</p>
-      <button class="wide" data-act="general" ${army && army.owner === S.player && !army.general && canPay(S.player, { g: generalCost(S.player), r: 0 }) ? '' : 'disabled'}>General ernennen ${cost({ g: generalCost(S.player), r: 0 })}</button>` : ''}
+      <div class="grid">${tileBtn({ act: 'general', id: 'g', img: specialIcon('general'), name: 'General', c: { g: generalCost(S.player), r: 0 }, info: 'Führt die Armee in der Hauptstadt',
+        why: !(army && army.owner === S.player && !isCivil(army)) ? 'Armee fehlt' : army.general ? 'Hat General' : !canPay(S.player, { g: generalCost(S.player), r: 0 }) ? 'Zu teuer' : null })}</div>` : ''}
     ${city.b.includes('raketensilo') ? `<h3>Atomrakete</h3><p class="note">${hasRes(S.player, 'uran') ? 'Uran vorhanden.' : 'Braucht Uran im eigenen Gebiet.'}</p>
-      <button class="wide danger" data-act="buildnuke" ${!city.bu && hasRes(S.player, 'uran') && canPay(S.player, NUKE_COST) ? '' : 'disabled'}>Atomrakete bauen ${cost(NUKE_COST)}</button>` : ''}`;
+      <div class="grid">${tileBtn({ act: 'buildnuke', id: 'n', img: specialIcon('nuke'), name: 'Atomrakete', c: NUKE_COST, info: 'Verwüstet eine feindliche Stadt',
+        why: !hasRes(S.player, 'uran') ? 'Uran fehlt' : city.bu ? 'Runde erledigt' : !canPay(S.player, NUKE_COST) ? 'Zu teuer' : null })}</div>` : ''}`;
 }
 const availableBName = id => BMAP[id].name;
 
@@ -125,10 +133,12 @@ function armyPanel(a) {
   if (!own && !armyVisible(a)) return overviewPanel();
   const sm = supplyMult(a), sd = supplyDist(a), sr = supplyRange(a.owner);
   const g = a.general, era = nat(a.owner).era;
-  const units = a.units.map((u, i) => `<li><div><b>${esc(unitName(u))}</b> <small>${ERAS[u.era]}</small>${bar(u.hp, u.hp < 0.35 ? 'low' : '')}</div>
+  const units = a.units.map((u, i) => `<li><img src="${uIcon(u.cls, u.era, a.owner)}" alt=""><div><b>${esc(unitName(u))}</b> <small>${ERAS[u.era]}</small>${bar(u.hp, u.hp < 0.35 ? 'low' : '')}</div>
       ${own && a.units.length > 1 ? `<button class="small" data-act="split" data-id="${i}" title="Auf ein Nachbarfeld abspalten">Abspalten</button>` : ''}</li>`).join('');
-  let html = `<h2>${g ? '★ ' + esc(g.name) : 'Armee'}</h2>
-    <p class="meta">${dot(a.owner)}${esc(natName(a.owner))} · ${a.units.length}/10 Einheiten · Stärke ${Math.round(armyPower(a))}</p>`;
+  let top = a.units[0];
+  for (const u of a.units) if (armyPower({ units: [u] }) > armyPower({ units: [top] })) top = u;
+  let html = portrait(uIcon(top.cls, top.era, a.owner), g ? '★ ' + esc(g.name) : 'Armee',
+    `${dot(a.owner)}${esc(natName(a.owner))} · ${a.units.length}/10 Einheiten · Stärke ${Math.round(armyPower(a))}`);
   if (own) {
     html += `<dl class="stats"><div><dt>Bewegung</dt><dd>${a.moves}</dd></div>
       <div><dt>Nachschub</dt><dd>${sm >= 1 ? 'voll' : Math.round(sm * 100) + ' %'} <small>(${sd} von ${sr} Feldern)</small></dd></div></dl>`;

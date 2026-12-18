@@ -398,7 +398,7 @@ export function draw(cx, cw, ch, ui) {
     // Anzahl
     cx.fillStyle = '#10161a'; cx.beginPath(); cx.arc(ax + 16, ay + 7, 7.5, 0, TAU); cx.fill();
     cx.strokeStyle = nat.color; cx.lineWidth = 1.5; cx.stroke();
-    cx.fillStyle = '#fff'; cx.font = '700 10px Saira, system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillStyle = '#fff'; cx.font = '600 11px "Pixelify Sans", system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.fillText(String(a.units.length), ax + 16, ay + 7.5);
     const hp = a.units.reduce((s, u) => s + u.hp, 0) / a.units.length;
     if (hp < 0.99) {
@@ -420,15 +420,15 @@ export function draw(cx, cw, ch, ui) {
   for (const city of S.cities) {
     if (!S.tiles[city.row * S.W + city.col].seen) continue;
     const [x, y] = pos(city.col, city.row), nat = NATIONS[city.owner];
-    cx.font = '700 11px Saira, system-ui, sans-serif';
+    cx.font = '600 12px "Pixelify Sans", system-ui, sans-serif';
     const label = city.name, w = cx.measureText(label).width + 28;
     cx.fillStyle = 'rgba(0,0,0,.35)'; rrect(cx, x - w / 2 + 1, y + 15, w, 17, 8.5); cx.fill();
     rrect(cx, x - w / 2, y + 13, w, 17, 8.5);
     cx.fillStyle = 'rgba(16,22,26,.9)'; cx.fill();
     cx.strokeStyle = nat.color; cx.lineWidth = 1.2; cx.stroke();
     cx.fillStyle = nat.color; cx.beginPath(); cx.arc(x - w / 2 + 9, y + 21.5, 6.5, 0, TAU); cx.fill();
-    cx.fillStyle = city.owner === 'chn' ? '#1d1600' : '#fff'; cx.font = '700 9px Saira, system-ui, sans-serif'; cx.fillText(String(city.pop), x - w / 2 + 9, y + 22);
-    cx.fillStyle = '#fff'; cx.font = '700 11px Saira, system-ui, sans-serif'; cx.fillText(label, x + 7, y + 22);
+    cx.fillStyle = city.owner === 'chn' ? '#1d1600' : '#fff'; cx.font = '600 10px "Pixelify Sans", system-ui, sans-serif'; cx.fillText(String(city.pop), x - w / 2 + 9, y + 22);
+    cx.fillStyle = '#fff'; cx.font = '600 12px "Pixelify Sans", system-ui, sans-serif'; cx.fillText(label, x + 7, y + 22);
     if (city.capital && city.orig === city.owner) { cx.fillStyle = '#ffd34d'; star(cx, x + w / 2 - 1, y + 13, 5); }
   }
   cx.restore();
@@ -440,5 +440,55 @@ function star(cx, x, y, r) {
   cx.closePath(); cx.fill();
 }
 
-export function resetBase() { base = null; fog = null; disp.clear(); }
+export function resetBase() { base = null; fog = null; disp.clear(); radarBase = null; }
 export { UNITS };
+
+// ---------- Radar (Minikarte) ----------
+let radarBase = null;
+const RCOL = { ebene: '#7f9c4e', wald: '#4d7a3a', huegel: '#9c8a56', berg: '#8a857c', wasser: '#24506a' };
+export function radarToWorld(x, y, w, h) {
+  const s = Math.min(w / mapW(), h / mapH()), ox = (w - mapW() * s) / 2, oy = (h - mapH() * s) / 2;
+  return [(x - ox) / s, (y - oy) / s];
+}
+export function drawRadar(cx, w, h, cw, ch) {
+  const s = Math.min(w / mapW(), h / mapH()), ox = (w - mapW() * s) / 2, oy = (h - mapH() * s) / 2;
+  if (!radarBase || radarBase.w !== w) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#06100b'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < S.tiles.length; i++) {
+      const col = i % S.W, row = (i - col) / S.W, [x, y] = pos(col, row);
+      g.fillStyle = RCOL[S.tiles[i].t];
+      hexPath(g, ox + x * s, oy + y * s, HS * s + 0.6); g.fill();
+    }
+    radarBase = { c, w };
+  }
+  cx.drawImage(radarBase.c, 0, 0);
+  for (let i = 0; i < S.tiles.length; i++) {
+    const tl = S.tiles[i], col = i % S.W, row = (i - col) / S.W, [x, y] = pos(col, row);
+    const px = ox + x * s, py = oy + y * s;
+    if (!tl.seen) { cx.fillStyle = '#06100b'; hexPath(cx, px, py, HS * s + 0.8); cx.fill(); continue; }
+    if (tl.owner) { cx.fillStyle = NATIONS[tl.owner].color + '88'; hexPath(cx, px, py, HS * s); cx.fill(); }
+    if (!VIS[i]) { cx.fillStyle = 'rgba(6,16,11,.45)'; hexPath(cx, px, py, HS * s + 0.8); cx.fill(); }
+  }
+  for (const city of S.cities) {
+    if (!S.tiles[city.row * S.W + city.col].seen) continue;
+    const [x, y] = pos(city.col, city.row);
+    cx.fillStyle = '#fff'; cx.fillRect(ox + x * s - 3, oy + y * s - 3, 6, 6);
+    cx.fillStyle = NATIONS[city.owner].color; cx.fillRect(ox + x * s - 2, oy + y * s - 2, 4, 4);
+  }
+  const blink = Math.sin(performance.now() / 180) > -0.3;
+  for (const a of S.armies) {
+    if (!armyVisible(a)) continue;
+    const [x, y] = pos(a.col, a.row);
+    if (a.owner !== S.player && !blink) continue;
+    cx.fillStyle = NATIONS[a.owner].color; cx.beginPath(); cx.arc(ox + x * s, oy + y * s, 2.6, 0, TAU); cx.fill();
+    cx.strokeStyle = '#000'; cx.lineWidth = 0.8; cx.stroke();
+  }
+  // Sichtfenster
+  const vx = ox + (-cam.x / cam.z) * s, vy = oy + (-cam.y / cam.z) * s, vw = cw / cam.z * s, vh = ch / cam.z * s;
+  cx.strokeStyle = '#e8f6ec'; cx.lineWidth = 1.5; cx.strokeRect(vx, vy, vw, vh);
+  // Scanlinien
+  cx.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 3) cx.fillRect(0, y, w, 1);
+}
+export function resetRadar() { radarBase = null; }

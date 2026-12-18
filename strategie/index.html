@@ -4,49 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeitenfront</title>
-<meta name="claude:search" content="Zeitenfront ist ein Strategiespiel im Browser: Auf einer Hex-Karte führst du USA, Russland oder China rundenweise von der Antike bis heute, baust Städte aus und forschst. Kämpfe werden als Echtzeit-Schlacht gesteuert oder automatisch berechnet. Rundenstrategie und Echtzeitstrategie kombiniert, mit Lagekarten-Look.">
+<meta name="claude:search" content="Zeitenfront ist ein Strategiespiel im Browser: Auf einer Hex-Karte führst du USA, Russland oder China rundenweise von der Antike bis heute, baust Städte aus und forschst. Kämpfe werden als Echtzeit-Schlacht gesteuert oder automatisch berechnet. Die Oberfläche ist im Stil klassischer 90er-Jahre-Echtzeitstrategie gehalten, mit Metallrahmen, Radar-Minikarte und Pixel-Schrift.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
-  <header id="top">
-    <div class="brand">Zeitenfront</div>
+  <header id="top" class="metal">
+    <div class="brand">ZEITENFRONT</div>
     <div class="tstat"><span>Nation</span><b id="tNation"></b></div>
     <div class="tstat"><span>Zeitalter</span><b id="tEra"></b></div>
-    <div class="tstat"><span>Runde</span><b id="tTurn"></b></div>
-    <div class="tstat g"><span>Geld</span><b id="tGeld"></b></div>
-    <div class="tstat r"><span>Rohstoffe</span><b id="tRoh"></b></div>
-    <div class="tstat f"><span>Forschung</span><b id="tFor"></b></div>
+    <div class="tstat lcd"><span>Runde</span><b id="tTurn"></b></div>
+    <div class="tstat lcd g"><span>Geld</span><b id="tGeld"></b></div>
+    <div class="tstat lcd r"><span>Rohstoffe</span><b id="tRoh"></b></div>
+    <div class="tstat lcd f"><span>Forschung</span><b id="tFor"></b></div>
     <div id="tExtra"></div>
-    <button id="endTurn" class="primary">Runde beenden</button>
+    <button id="endTurn" class="primary big">Runde beenden</button>
   </header>
   <main id="mapWrap">
     <canvas id="map"></canvas>
     <div id="hoverInfo"></div>
     <div class="zoom"><button data-z="1.2" aria-label="Hineinzoomen">+</button><button data-z="0.833" aria-label="Herauszoomen">−</button></div>
   </main>
-  <aside id="panel">
+  <aside id="panel" class="metal">
+    <div class="radar screen-in"><canvas id="radar"></canvas><span class="rlabel">RADAR</span></div>
     <nav class="tabs">
       <button data-tab="auswahl" class="on">Auswahl</button>
       <button data-tab="forschung">Forschung</button>
       <button data-tab="diplomatie">Diplomatie</button>
       <button data-tab="chronik">Chronik</button>
     </nav>
-    <div id="panelBody"></div>
-    <footer class="pfoot"><span>Enter: Runde beenden · Leertaste: nächste Armee · Esc: abwählen</span><button id="menuBtn">Menü</button></footer>
+    <div id="panelBody" class="screen-in"></div>
+    <footer class="pfoot"><span>Enter: Runde · Leertaste: nächste Armee · Esc: abwählen</span><button id="menuBtn">Menü</button></footer>
   </aside>
 </div>
 
 <div id="start" class="screen" hidden>
-  <div class="sbox">
-    <h1>Zeitenfront</h1>
-    <p class="sub">Strategie in Runden auf der Karte, Schlachten in Echtzeit – von der Antike bis heute.</p>
-    <button id="continue" class="primary wide" hidden>Weiterspielen</button>
-    <div class="cards"></div>
-    <details class="how">
-      <summary>So wird gespielt</summary>
+  <div class="sbox metal">
+    <div class="rivets"></div>
+    <h1>ZEITENFRONT</h1>
+    <p class="sub">Strategie in Runden · Schlachten in Echtzeit · Antike bis heute</p>
+    <div class="menu" id="mainMenu">
+      <button id="continue" class="mbtn" hidden>Weiterspielen</button>
+      <button class="mbtn" data-menu="new">Neues Spiel</button>
+      <button class="mbtn" data-menu="how">Anleitung</button>
+    </div>
+    <div id="pickNation" hidden>
+      <h2 class="ptitle">Wähle deine Nation</h2>
+      <div class="cards"></div>
+      <button class="mbtn small" data-menu="back">Zurück</button>
+    </div>
+    <div id="howTo" class="screen-in" hidden>
       <ul>
         <li><b>Städte</b> antippen: jede Runde ein Gebäude bauen und eine Einheit ausbilden. Städte wachsen und vergrößern ihr Gebiet.</li>
         <li><b>Armeen</b> antippen, dann ein Ziel: Sie ziehen hin. Auf feindliche Felder tippen heißt angreifen.</li>
@@ -57,7 +66,8 @@
         <li><b>Einheiten</b> kontern sich: Infanterie schlägt Reiterei und Panzer, diese überrennen Fernkampf und Artillerie, Fernkampf schlägt Infanterie, Flak holt Flugzeuge und Drohnen runter. Artillerie ist die beste Waffe gegen Stadtmauern.</li>
         <li>Gewonnen hat, wer alle gegnerischen Städte erobert.</li>
       </ul>
-    </details>
+      <button class="mbtn small" data-menu="back">Zurück</button>
+    </div>
   </div>
 </div>
 <div id="end" class="screen" hidden></div>

@@ -10,6 +10,7 @@ import * as R from './render.js';
 import * as UI from './ui.js';
 import { autoResolve, playBattle, previewOdds } from './battle.js';
 import { runAI, aiAcceptPeace, aiAcceptTrade } from './ai.js';
+import { unitIcon } from './icons.js';
 
 const SAVE = 'zeitenfront-save-v1';
 const $ = UI.$;
@@ -29,7 +30,7 @@ function resize() {
 const mapRO = new ResizeObserver(resize);
 mapRO.observe(cv.parentElement);
 function loop() {
-  if (S) { cx.setTransform(dpr, 0, 0, dpr, 0, 0); R.draw(cx, cw, ch, ui); }
+  if (S) { cx.setTransform(dpr, 0, 0, dpr, 0, 0); R.draw(cx, cw, ch, ui); drawRadar(performance.now()); }
   requestAnimationFrame(loop);
 }
 
@@ -252,6 +253,7 @@ async function endTurn() {
 $('#panelBody').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
   if (!b || busy || !S || S.preview) return;
+  if (b.classList.contains('off')) { UI.toast(b.dataset.why); return; }
   const act = b.dataset.act, id = b.dataset.id;
   const city = sel && sel.kind === 'city' ? cityById(sel.id) : null;
   const army = sel && sel.kind === 'army' ? armyById(sel.id) : null;
@@ -359,18 +361,56 @@ function showStart() {
   el.hidden = false;
   el.querySelector('.cards').innerHTML = Object.entries(NATIONS).map(([id, n]) => `
     <button class="ncard" data-nation="${id}" style="--c:${n.color}">
-      <span class="nflag"></span><b>${n.name}</b>
+      <span class="emblem screen-in"><img src="${unitIcon(...EMBLEM[id], n.color, n.dark)}" alt=""></span><b>${n.name}</b>
       <ul>${n.traits.map(t => `<li>${t}</li>`).join('')}</ul>
       <span class="go">Als ${n.name} spielen</span>
     </button>`).join('');
+  menu('main');
   const cont = el.querySelector('#continue');
   cont.hidden = !(saved && !saved.over);
   if (saved && !saved.over) cont.textContent = `Weiterspielen: ${NATIONS[saved.player].name}, Runde ${saved.turn}`;
   cont.onclick = () => begin(saved);
 }
+const EMBLEM = { usa: ['luft', 4], rus: ['artillerie', 3], chn: ['infanterie', 2] };
+function menu(which) {
+  $('#mainMenu').hidden = which !== 'main';
+  $('#pickNation').hidden = which !== 'new';
+  $('#howTo').hidden = which !== 'how';
+}
 $('#start').addEventListener('click', e => {
   const b = e.target.closest('[data-nation]');
-  if (b) begin(newGame(b.dataset.nation));
+  if (b) return begin(newGame(b.dataset.nation));
+  const m = e.target.closest('[data-menu]');
+  if (m) menu(m.dataset.menu === 'back' ? 'main' : m.dataset.menu);
+});
+
+// Radar
+const rc = $('#radar'), rcx = rc.getContext('2d');
+let rw = 0, rh = 0, lastRadar = 0;
+const radarRO = new ResizeObserver(() => {
+  const r = rc.parentElement.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  rw = Math.floor(r.width); rh = Math.floor(r.height);
+  rc.width = rw * d; rc.height = rh * d; rc.style.width = rw + 'px'; rc.style.height = rh + 'px';
+  rcx.setTransform(d, 0, 0, d, 0, 0); R.resetRadar();
+});
+radarRO.observe(rc.parentElement);
+function drawRadar(now) {
+  if (!S || !rw || now - lastRadar < 90) return;
+  lastRadar = now;
+  R.drawRadar(rcx, rw, rh, cw, ch);
+}
+function radarJump(e) {
+  if (!S || S.preview) return;
+  const r = rc.getBoundingClientRect(), [wx, wy] = R.radarToWorld(e.clientX - r.left, e.clientY - r.top, rw, rh);
+  R.cam.x = cw / 2 - wx * R.cam.z; R.cam.y = ch / 2 - wy * R.cam.z; R.clampCam(cw, ch);
+}
+let radarDown = false;
+rc.addEventListener('pointerdown', e => { radarDown = true; rc.setPointerCapture(e.pointerId); radarJump(e); });
+rc.addEventListener('pointermove', e => { if (radarDown) radarJump(e); });
+rc.addEventListener('pointerup', () => { radarDown = false; });
+$('#panelBody').addEventListener('pointerover', e => {
+  const t = e.target.closest('.tile'), info = $('#tinfo');
+  if (t && info) info.textContent = t.dataset.info + (t.dataset.why ? ` (${t.dataset.why})` : '');
 });
 
 function showEnd() {
